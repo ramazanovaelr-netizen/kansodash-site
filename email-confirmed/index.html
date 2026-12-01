@@ -1,0 +1,188 @@
+<!doctype html>
+<!--
+  Страница, на которую ведет ссылка из письма «Подтвердите почту».
+  Сервер (Supabase) сначала подтверждает почту, потом открывает эту страницу:
+  при успехе в адресе после # — данные входа, при ошибке — error_code.
+  Данные входа страница не использует и сразу убирает из адреса.
+-->
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>KansoDash</title>
+<link rel="icon" href="icon.png">
+<style>
+  :root {
+    --surface: #f5f8fd;
+    --card: #ffffff;
+    --border: #e8eef7;
+    --text: #0f1b4d;
+    --dim: #5f6d8c;
+    --ok: #1f9d55;
+    --ok-bg: #e5f6ec;
+    --warn: #c2410c;
+    --warn-bg: #fdeee3;
+    --btn: #0a1f6e;
+    --btn-text: #ffffff;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --surface: #19243f;
+      --card: #24345e;
+      --border: #36497c;
+      --text: #ffffff;
+      --dim: #a3b1cc;
+      --ok: #4ade80;
+      --ok-bg: #1e4a3a;
+      --warn: #fdba74;
+      --warn-bg: #4a3424;
+      --btn: #2a86ff;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    background: var(--surface);
+    color: var(--text);
+    font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px 16px;
+  }
+  main {
+    width: 100%;
+    max-width: 420px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 24px;
+    padding: 36px 28px 32px;
+    text-align: center;
+    box-shadow: 0 12px 40px rgba(15, 27, 77, 0.08);
+  }
+  .logo { display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 28px; }
+  .logo img { width: 36px; height: 36px; border-radius: 9px; }
+  .logo span { font-weight: 700; font-size: 18px; letter-spacing: 0.2px; }
+  .badge {
+    width: 72px; height: 72px; margin: 0 auto 20px;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    background: var(--ok-bg); color: var(--ok);
+  }
+  .badge svg { width: 36px; height: 36px; }
+  body.error .badge { background: var(--warn-bg); color: var(--warn); }
+  .badge .warn-icon { display: none; }
+  body.error .badge .ok-icon { display: none; }
+  body.error .badge .warn-icon { display: block; }
+  h1 { font-size: 24px; line-height: 1.25; margin: 0 0 12px; }
+  p { margin: 0 0 12px; color: var(--dim); }
+  .steps {
+    text-align: left;
+    margin: 24px 0 0;
+    padding: 16px 18px;
+    background: var(--surface);
+    border-radius: 16px;
+    list-style: none;
+    counter-reset: step;
+  }
+  .steps li { counter-increment: step; display: flex; gap: 12px; padding: 6px 0; }
+  .steps li::before {
+    content: counter(step);
+    flex: none;
+    width: 24px; height: 24px; border-radius: 50%;
+    background: var(--btn); color: var(--btn-text);
+    font-size: 13px; font-weight: 700;
+    display: flex; align-items: center; justify-content: center;
+    margin-top: 1px;
+  }
+  .note { font-size: 14px; margin-top: 20px; margin-bottom: 0; }
+</style>
+</head>
+<body>
+<main>
+  <div class="logo"><img src="icon.png" alt=""><span>KansoDash</span></div>
+  <div class="badge" aria-hidden="true">
+    <svg class="ok-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+    <svg class="warn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 7v6"/><path d="M12 17h.01"/></svg>
+  </div>
+  <h1 id="title"></h1>
+  <p id="lead"></p>
+  <ol class="steps" id="steps"></ol>
+  <p class="note" id="note"></p>
+</main>
+<script>
+(function () {
+  var TEXT = {
+    ru: {
+      okTitle: "Почта подтверждена",
+      okLead: "Спасибо! Аккаунт KansoDash готов.",
+      okSteps: ["Вернитесь в приложение KansoDash", "Нажмите «Войти» и введите почту и пароль"],
+      okNote: "Эту страницу можно закрыть.",
+      expiredTitle: "Ссылка устарела",
+      expiredLead: "Ссылка из письма действует ограниченное время или уже была использована.",
+      expiredSteps: ["Вернитесь в приложение KansoDash", "Попробуйте войти: если почта уже подтверждена, вход получится", "Если нет — зарегистрируйтесь снова с той же почтой, и мы пришлем новое письмо"],
+      errorTitle: "Не получилось подтвердить почту",
+      errorLead: "Что-то пошло не так. Попробуйте открыть ссылку из письма еще раз.",
+      errorSteps: ["Вернитесь в приложение KansoDash", "Попробуйте войти: если почта уже подтверждена, вход получится"]
+    },
+    en: {
+      okTitle: "Email confirmed",
+      okLead: "Thank you! Your KansoDash account is ready.",
+      okSteps: ["Go back to the KansoDash app", "Press Sign in and enter your email and password"],
+      okNote: "You can close this page.",
+      expiredTitle: "This link has expired",
+      expiredLead: "The link in the email only works for a limited time, or it has already been used.",
+      expiredSteps: ["Go back to the KansoDash app", "Try to sign in: if your email is already confirmed, it will work", "If not, sign up again with the same email and we'll send a new message"],
+      errorTitle: "We couldn't confirm your email",
+      errorLead: "Something went wrong. Please open the link from the email again.",
+      errorSteps: ["Go back to the KansoDash app", "Try to sign in: if your email is already confirmed, it will work"]
+    },
+    fr: {
+      okTitle: "Adresse e-mail confirmée",
+      okLead: "Merci ! Votre compte KansoDash est prêt.",
+      okSteps: ["Revenez dans l'application KansoDash", "Appuyez sur « Se connecter » et saisissez votre e-mail et votre mot de passe"],
+      okNote: "Vous pouvez fermer cette page.",
+      expiredTitle: "Ce lien a expiré",
+      expiredLead: "Le lien de l'e-mail n'est valable qu'un temps limité, ou il a déjà été utilisé.",
+      expiredSteps: ["Revenez dans l'application KansoDash", "Essayez de vous connecter : si votre e-mail est déjà confirmé, cela fonctionnera", "Sinon, inscrivez-vous à nouveau avec le même e-mail, nous enverrons un nouveau message"],
+      errorTitle: "Impossible de confirmer votre e-mail",
+      errorLead: "Un problème est survenu. Ouvrez à nouveau le lien de l'e-mail.",
+      errorSteps: ["Revenez dans l'application KansoDash", "Essayez de vous connecter : si votre e-mail est déjà confirmé, cela fonctionnera"]
+    }
+  };
+
+  var lang = "en";
+  var langs = navigator.languages || [navigator.language || "en"];
+  for (var i = 0; i < langs.length; i++) {
+    var code = String(langs[i]).slice(0, 2).toLowerCase();
+    if (TEXT[code]) { lang = code; break; }
+  }
+  var t = TEXT[lang];
+  document.documentElement.lang = lang;
+
+  // Сервер передает результат в адресе после # (иногда после ?).
+  var params = new URLSearchParams(location.hash.replace(/^#/, ""));
+  var query = new URLSearchParams(location.search);
+  var error = params.get("error_code") || params.get("error") || query.get("error_code") || query.get("error");
+  // Данные входа в адресе не нужны — убираем, чтобы не остались в истории браузера.
+  if (location.hash || location.search) history.replaceState(null, "", location.pathname);
+
+  var kind = !error ? "ok" : /expired|otp/i.test(error) ? "expired" : "error";
+  if (kind !== "ok") document.body.className = "error";
+
+  document.title = t[kind + "Title"] + " — KansoDash";
+  document.getElementById("title").textContent = t[kind + "Title"];
+  document.getElementById("lead").textContent = t[kind + "Lead"];
+  var steps = document.getElementById("steps");
+  t[kind + "Steps"].forEach(function (s) {
+    var li = document.createElement("li");
+    li.textContent = s;
+    steps.appendChild(li);
+  });
+  document.getElementById("note").textContent = t.okNote;
+})();
+</script>
+</body>
+</html>
